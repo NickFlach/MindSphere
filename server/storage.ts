@@ -1,5 +1,6 @@
 import { users, apiRequests, rateLimits, type User, type InsertUser, type ApiRequest, type InsertApiRequest } from "@shared/schema";
-import { eq, and, gte } from "drizzle-orm";
+import { eq, and, gte, sql, desc } from "drizzle-orm";
+import { db } from "./db";
 
 export interface IStorage {
   // User management
@@ -17,85 +18,96 @@ export interface IStorage {
   incrementRateLimit(userId: number): Promise<void>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<number, User>;
-  private apiRequests: Map<number, ApiRequest>;
-  private rateLimits: Map<number, { count: number; windowStart: Date }>;
-  private currentUserId: number;
-  private currentRequestId: number;
-
-  constructor() {
-    this.users = new Map();
-    this.apiRequests = new Map();
-    this.rateLimits = new Map();
-    this.currentUserId = 1;
-    this.currentRequestId = 1;
-  }
-
+export class DatabaseStorage implements IStorage {
   async getUser(id: number): Promise<User | undefined> {
-    return this.users.get(id);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(user => user.username === username);
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
   }
 
   async getUserByApiKey(apiKey: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(user => user.apiKey === apiKey);
+    const [user] = await db.select().from(users).where(eq(users.apiKey, apiKey));
+    return user || undefined;
   }
 
   async createUser(insertUser: InsertUser & { apiKey: string }): Promise<User> {
-    const id = this.currentUserId++;
-    const user: User = {
-      ...insertUser,
-      id,
-      createdAt: new Date(),
-    };
-    this.users.set(id, user);
+    const [user] = await db
+      .insert(users)
+      .values(insertUser)
+      .returning();
     return user;
   }
 
   async createApiRequest(request: InsertApiRequest): Promise<ApiRequest> {
-    const id = this.currentRequestId++;
-    const apiRequest: ApiRequest = {
-      ...request,
-      id,
-      createdAt: new Date(),
-    };
-    this.apiRequests.set(id, apiRequest);
+    const [apiRequest] = await db
+      .insert(apiRequests)
+      .values(request)
+      .returning();
     return apiRequest;
   }
 
   async getUserRequests(userId: number, limit: number = 50): Promise<ApiRequest[]> {
-    return Array.from(this.apiRequests.values())
-      .filter(req => req.userId === userId)
-      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-      .slice(0, limit);
+    return await db
+      .select()
+      .from(apiRequests)
+      .where(eq(apiRequests.userId, userId))
+      .orderBy(desc(apiRequests.createdAt))
+      .limit(limit);
   }
 
   async checkRateLimit(userId: number, windowMinutes: number, maxRequests: number): Promise<{ allowed: boolean; remaining: number }> {
     const now = new Date();
     const windowStart = new Date(now.getTime() - windowMinutes * 60 * 1000);
     
-    const userLimit = this.rateLimits.get(userId);
-    if (!userLimit || userLimit.windowStart < windowStart) {
-      // Reset window
-      this.rateLimits.set(userId, { count: 0, windowStart: now });
+    // Get or create rate limit record
+    let [rateLimit] = await db
+      .select()
+      .from(rateLimits)
+      .where(eq(rateLimits.userId, userId));
+
+    if (!rateLimit || rateLimit.windowStart < windowStart) {
+      // Reset or create window
+      if (rateLimit) {
+        await db
+          .update(rateLimits)
+          .set({ requestCount: 0, windowStart: now })
+          .where(eq(rateLimits.userId, userId));
+      } else {
+        await db
+          .insert(rateLimits)
+          .values({ userId, requestCount: 0, windowStart: now });
+      }
       return { allowed: true, remaining: maxRequests - 1 };
     }
 
-    const remaining = maxRequests - userLimit.count;
+    const remaining = maxRequests - rateLimit.requestCount;
     return { allowed: remaining > 0, remaining: Math.max(0, remaining) };
   }
 
   async incrementRateLimit(userId: number): Promise<void> {
-    const userLimit = this.rateLimits.get(userId);
-    if (userLimit) {
-      userLimit.count++;
+    // Get existing rate limit record
+    const [rateLimit] = await db
+      .select()
+      .from(rateLimits)
+      .where(eq(rateLimits.userId, userId));
+
+    if (rateLimit) {
+      // Update existing record
+      await db
+        .update(rateLimits)
+        .set({ requestCount: rateLimit.requestCount + 1 })
+        .where(eq(rateLimits.userId, userId));
     } else {
-      this.rateLimits.set(userId, { count: 1, windowStart: new Date() });
+      // Create new record
+      await db
+        .insert(rateLimits)
+        .values({ userId, requestCount: 1, windowStart: new Date() });
     }
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { useEffect, useState } from "react";
+import { Copy } from "lucide-react";
 
 export function Console() {
   const [logs, setLogs] = useState([

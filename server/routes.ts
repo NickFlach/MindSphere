@@ -1,10 +1,15 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { aiService } from "./services/ai";
-import { solveRequestSchema, apiKeyRequestSchema } from "@shared/schema";
+import { solveRequestSchema, apiKeyRequestSchema, type User } from "@shared/schema";
 import { nanoid } from "nanoid";
 import bcrypt from "bcrypt";
+
+// Extend Express Request type to include user
+interface AuthenticatedRequest extends Request {
+  user: User;
+}
 
 // Middleware for API key authentication
 async function authenticateApiKey(req: any, res: any, next: any) {
