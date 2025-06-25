@@ -6,11 +6,6 @@ import { solveRequestSchema, apiKeyRequestSchema, type User } from "@shared/sche
 import { nanoid } from "nanoid";
 import bcrypt from "bcrypt";
 
-// Extend Express Request type to include user
-interface AuthenticatedRequest extends Request {
-  user: User;
-}
-
 // Middleware for API key authentication
 async function authenticateApiKey(req: any, res: any, next: any) {
   const authHeader = req.headers.authorization;
@@ -60,7 +55,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Generate API key (sign up/login)
-  app.post("/api/auth/generate-key", async (req, res) => {
+  app.post("/api/auth/generate-key", async (req: any, res: any) => {
     try {
       const { username, password } = apiKeyRequestSchema.parse(req.body);
       
@@ -89,13 +84,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         apiKey: user.apiKey,
         message: user ? "API key retrieved" : "User created successfully"
       });
-    } catch (error) {
+    } catch (error: any) {
       res.status(400).json({ error: error.message });
     }
   });
 
   // Main solve endpoint
-  app.post("/api/v1/solve", authenticateApiKey, rateLimit, async (req, res) => {
+  app.post("/api/v1/solve", authenticateApiKey, rateLimit, async (req: any, res: any) => {
     try {
       const request = solveRequestSchema.parse(req.body);
       const user = req.user;
@@ -115,27 +110,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       res.json(aiResponse);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Solve endpoint error:", error);
       res.status(400).json({ error: error.message });
     }
   });
 
   // Get user's request history
-  app.get("/api/v1/history", authenticateApiKey, async (req, res) => {
+  app.get("/api/v1/history", authenticateApiKey, async (req: any, res: any) => {
     try {
       const user = req.user;
       const limit = parseInt(req.query.limit as string) || 50;
       
       const requests = await storage.getUserRequests(user.id, limit);
       res.json({ requests });
-    } catch (error) {
+    } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
   });
 
   // Get user stats
-  app.get("/api/v1/stats", authenticateApiKey, async (req, res) => {
+  app.get("/api/v1/stats", authenticateApiKey, async (req: any, res: any) => {
     try {
       const user = req.user;
       const requests = await storage.getUserRequests(user.id);
@@ -153,7 +148,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         rateLimitMax: 1000,
         uptime: "99.9%"
       });
-    } catch (error) {
+    } catch (error: any) {
       res.status(500).json({ error: error.message });
     }
   });
