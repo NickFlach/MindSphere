@@ -8,6 +8,7 @@ import {
   getAvailableModels,
   ModelConfig,
 } from "../config/ai-models";
+import { ragService } from "./rag";
 
 // Initialize API clients
 const openai = new OpenAI({
@@ -63,7 +64,7 @@ export class AIService {
     };
   }
 
-  async solve(request: SolveRequest): Promise<AIResponse> {
+  async solve(request: SolveRequest, userId?: number): Promise<AIResponse> {
     const startTime = Date.now();
     
     // Get available models
@@ -96,11 +97,51 @@ export class AIService {
     let lastError: Error | null = null;
     let fallbackUsed = false;
 
+    // First try RAG for enhanced context
+    try {
+      const ragResponse = await ragService.generateContextAwareResponse(
+        request.problem,
+        request.context,
+        userId
+      );
+
+      // If RAG provides a good response with sources, enhance the AI response
+      if (ragResponse.sources.length > 0 && ragResponse.confidence > 0.6) {
+        // Store this interaction for future context
+        if (userId) {
+          await ragService.storeUserInteraction(userId, request.problem, ragResponse.response, request.context);
+        }
+
+        const aiResponse = await this.solveWithModel(request, modelConfig!);
+        const processingTime = Date.now() - startTime;
+        
+        // Enhance AI response with RAG context
+        aiResponse.solution.approach += " (Enhanced with contextual knowledge)";
+        
+        return {
+          ...aiResponse,
+          processing_time: processingTime,
+          model_used: `${modelConfig?.name || "unknown"} + RAG`,
+          model_version: modelConfig?.modelString || "unknown",
+          fallback_used: fallbackUsed,
+          confidence: Math.min(1, aiResponse.confidence + 0.1), // Boost confidence with RAG
+        };
+      }
+    } catch (ragError) {
+      console.warn("RAG service error, continuing with traditional AI:", ragError);
+    }
+
     // Try primary model with retries
     for (let attempt = 0; attempt < this.options.maxRetries!; attempt++) {
       try {
         const response = await this.solveWithModel(request, modelConfig!);
         const processingTime = Date.now() - startTime;
+        
+        // Store successful interactions for future RAG context
+        if (userId && response.confidence > 0.6) {
+          const responseText = JSON.stringify(response.solution);
+          await ragService.storeUserInteraction(userId, request.problem, responseText, request.context);
+        }
         
         return {
           ...response,

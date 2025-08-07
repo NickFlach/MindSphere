@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Home from "@/pages/home";
 import Dashboard from "@/pages/Dashboard";
 import Profile from "@/pages/Profile";
+import PasswordReset from "@/pages/PasswordReset";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -14,6 +15,7 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/profile" component={Profile} />
+      <Route path="/reset-password" component={PasswordReset} />
       <Route component={NotFound} />
     </Switch>
   );

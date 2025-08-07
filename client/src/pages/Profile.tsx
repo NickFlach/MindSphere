@@ -42,15 +42,18 @@ interface UserProfile {
   username: string;
   apiKey: string;
   createdAt: string;
-  subscription?: {
-    plan: string;
-    status: string;
-    nextBilling?: string;
-  };
+  subscriptionStatus?: string;
+  subscriptionPlan?: string;
   limits?: {
     requestsPerHour: number;
     modelsAvailable: string[];
   };
+}
+
+interface SubscriptionStatus {
+  status: string;
+  plan: string;
+  currentPeriodEnd: string | null;
 }
 
 export default function Profile() {
@@ -64,18 +67,65 @@ export default function Profile() {
   const apiKey = localStorage.getItem("nexus_api_key");
   const username = localStorage.getItem("nexus_username");
 
-  // Mock user profile data (would come from API in production)
+  // Query subscription status
+  const { data: subscriptionStatus, isLoading: subscriptionLoading } = useQuery<SubscriptionStatus>({
+    queryKey: ["/api/subscription/status"],
+    enabled: !!apiKey,
+  });
+
+  // Create subscription mutation
+  const createSubscription = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", "/api/subscription/create");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subscription/status"] });
+      toast({
+        title: "Subscription Created",
+        description: "Your professional subscription is now active!",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Subscription Error",
+        description: error.message || "Failed to create subscription",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Cancel subscription mutation
+  const cancelSubscription = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", "/api/subscription/cancel");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subscription/status"] });
+      toast({
+        title: "Subscription Canceled",
+        description: "Your subscription has been canceled.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Cancellation Error",
+        description: error.message || "Failed to cancel subscription",
+        variant: "destructive",
+      });
+    },
+  });
+
   const userProfile: UserProfile = {
     id: 1,
     username: username || "user@example.com",
     apiKey: apiKey || "nx_sk_live_...",
     createdAt: new Date().toISOString(),
-    subscription: {
-      plan: "Free",
-      status: "active",
-    },
+    subscriptionStatus: subscriptionStatus?.status || "free",
+    subscriptionPlan: subscriptionStatus?.plan || "free",
     limits: {
-      requestsPerHour: 1000,
+      requestsPerHour: subscriptionStatus?.plan === "professional" ? 10000 : 1000,
       modelsAvailable: ["gpt-4o", "claude-sonnet-4"],
     },
   };
@@ -192,11 +242,11 @@ export default function Profile() {
             <div>
               <Label className="text-sm text-muted-foreground">Subscription</Label>
               <div className="flex items-center gap-2 mt-1">
-                <Badge variant={userProfile.subscription?.plan === "Free" ? "secondary" : "default"}>
-                  {userProfile.subscription?.plan}
+                <Badge variant={userProfile.subscriptionPlan === "free" ? "secondary" : "default"}>
+                  {userProfile.subscriptionPlan === "free" ? "Free" : "Professional"}
                 </Badge>
-                <Badge variant="outline" className="text-green-500">
-                  {userProfile.subscription?.status}
+                <Badge variant="outline" className={userProfile.subscriptionStatus === "active" ? "text-green-500" : "text-gray-500"}>
+                  {userProfile.subscriptionStatus || "free"}
                 </Badge>
               </div>
             </div>
@@ -375,7 +425,12 @@ export default function Profile() {
                   
                   <Alert>
                     <AlertDescription>
-                      You are currently on the <strong>{userProfile.subscription?.plan}</strong> plan.
+                      You are currently on the <strong>{userProfile.subscriptionPlan === "free" ? "Free" : "Professional"}</strong> plan.
+                      {subscriptionStatus?.currentPeriodEnd && (
+                        <span className="block mt-2 text-sm">
+                          Next billing: {new Date(subscriptionStatus.currentPeriodEnd).toLocaleDateString()}
+                        </span>
+                      )}
                     </AlertDescription>
                   </Alert>
 
@@ -404,9 +459,30 @@ export default function Profile() {
                             <span>Advanced analytics</span>
                           </div>
                         </div>
-                        <Button className="w-full mt-4">
-                          Upgrade to Pro - $49/month
-                        </Button>
+                        {userProfile.subscriptionPlan === "free" ? (
+                          <Button 
+                            className="w-full mt-4" 
+                            onClick={() => createSubscription.mutate()}
+                            disabled={createSubscription.isPending}
+                          >
+                            {createSubscription.isPending ? "Processing..." : "Upgrade to Pro - $49/month"}
+                          </Button>
+                        ) : (
+                          <div className="mt-4 space-y-2">
+                            <Button variant="outline" className="w-full" disabled>
+                              Professional Plan Active
+                            </Button>
+                            <Button 
+                              variant="destructive" 
+                              size="sm" 
+                              className="w-full"
+                              onClick={() => cancelSubscription.mutate()}
+                              disabled={cancelSubscription.isPending}
+                            >
+                              {cancelSubscription.isPending ? "Canceling..." : "Cancel Subscription"}
+                            </Button>
+                          </div>
+                        )}
                       </CardContent>
                     </Card>
                   </div>

@@ -9,6 +9,10 @@ export interface IStorage {
   getUserByApiKey(apiKey: string): Promise<User | undefined>;
   createUser(user: InsertUser & { apiKey: string }): Promise<User>;
   
+  // Stripe integration
+  updateUserStripeInfo(userId: number, stripeCustomerId: string, stripeSubscriptionId?: string): Promise<User>;
+  updateUserSubscription(userId: number, subscriptionStatus: string, subscriptionPlan: string): Promise<User>;
+  
   // API request tracking
   createApiRequest(request: InsertApiRequest): Promise<ApiRequest>;
   getUserRequests(userId: number, limit?: number): Promise<ApiRequest[]>;
@@ -107,6 +111,35 @@ export class DatabaseStorage implements IStorage {
         .insert(rateLimits)
         .values({ userId, requestCount: 1, windowStart: new Date() });
     }
+  }
+
+  async updateUserStripeInfo(userId: number, stripeCustomerId: string, stripeSubscriptionId?: string): Promise<User> {
+    const updateData: Partial<User> = {
+      stripeCustomerId,
+    };
+    
+    if (stripeSubscriptionId) {
+      updateData.stripeSubscriptionId = stripeSubscriptionId;
+    }
+    
+    const [user] = await db
+      .update(users)
+      .set(updateData)
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
+  }
+
+  async updateUserSubscription(userId: number, subscriptionStatus: string, subscriptionPlan: string): Promise<User> {
+    const [user] = await db
+      .update(users)
+      .set({ 
+        subscriptionStatus,
+        subscriptionPlan
+      })
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
   }
 }
 
