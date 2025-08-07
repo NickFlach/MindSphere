@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
-import { Hexagon, User } from "lucide-react";
+import { Hexagon, User, BarChart3 } from "lucide-react";
+import { Link } from "wouter";
 
 interface NavigationProps {
   onGetApiKey: () => void;
@@ -28,6 +29,10 @@ export function Navigation({ onGetApiKey }: NavigationProps) {
               <a href="#console" className="text-gray-300 hover:text-white transition-colors">
                 Console
               </a>
+              <Link href="/dashboard" className="text-gray-300 hover:text-white transition-colors flex items-center gap-1">
+                <BarChart3 className="w-4 h-4" />
+                Dashboard
+              </Link>
               <a href="#pricing" className="text-gray-300 hover:text-white transition-colors">
                 Pricing
               </a>
@@ -40,9 +45,9 @@ export function Navigation({ onGetApiKey }: NavigationProps) {
             >
               Get API Key
             </Button>
-            <button className="text-gray-300 hover:text-white">
+            <Link href="/profile" className="text-gray-300 hover:text-white">
               <User className="w-5 h-5" />
-            </button>
+            </Link>
           </div>
         </div>
       </div>

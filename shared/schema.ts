@@ -44,7 +44,10 @@ export const solveRequestSchema = z.object({
     files: z.array(z.string()).optional(),
   }).optional(),
   requirements: z.array(z.string()).optional(),
-  model: z.enum(["openai", "anthropic"]).default("anthropic"),
+  model: z.enum(["openai", "anthropic"]).optional(),
+  modelId: z.string().optional(), // Specific model ID like "claude-sonnet-4"
+  temperature: z.number().min(0).max(2).optional(),
+  maxTokens: z.number().min(1).max(8192).optional(),
 });
 
 export const apiKeyRequestSchema = z.object({

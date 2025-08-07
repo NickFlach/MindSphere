@@ -7,7 +7,8 @@ import { CapabilitiesGrid } from "@/components/capabilities-grid";
 import { AuthPanel } from "@/components/auth-panel";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Rocket, Book, Code, Shield, Hexagon } from "lucide-react";
+import { Rocket, Book, Code, Shield, Hexagon, BarChart3 } from "lucide-react";
+import { Link } from "wouter";
 
 export default function Home() {
   const [showAuthPanel, setShowAuthPanel] = useState(false);
@@ -33,6 +34,46 @@ export default function Home() {
       <CapabilitiesGrid />
       
       <Console />
+
+      {/* Analytics Dashboard Card */}
+      <section className="py-12 nexus-dark">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <Card className="nexus-gray border-nexus-light hover:border-blue-500 transition-all">
+            <CardContent className="p-8">
+              <div className="flex items-center justify-between">
+                <div className="flex-1">
+                  <div className="flex items-center gap-3 mb-4">
+                    <BarChart3 className="text-blue-500 w-8 h-8" />
+                    <h2 className="text-2xl font-bold text-white">Analytics Dashboard</h2>
+                  </div>
+                  <p className="text-gray-400 mb-6">
+                    Monitor your API usage, track performance metrics, and analyze request history in real-time.
+                  </p>
+                  <div className="flex gap-6 mb-6">
+                    <div>
+                      <div className="text-sm text-gray-400">Total Requests</div>
+                      <div className="text-xl font-semibold text-white">--</div>
+                    </div>
+                    <div>
+                      <div className="text-sm text-gray-400">Avg Response Time</div>
+                      <div className="text-xl font-semibold text-white">--</div>
+                    </div>
+                    <div>
+                      <div className="text-sm text-gray-400">Success Rate</div>
+                      <div className="text-xl font-semibold text-white">--</div>
+                    </div>
+                  </div>
+                  <Link href="/dashboard">
+                    <Button className="nexus-primary hover:bg-indigo-700">
+                      View Dashboard
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
 
       {/* Documentation Preview */}
       <section id="docs" className="py-20 nexus-gray">
@@ -87,13 +128,13 @@ export default function Home() {
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="font-semibold text-white">Code Example</h3>
                   <div className="flex space-x-2">
-                    <Button variant="outline" size="xs" className="text-blue-400 border-blue-400 nexus-light">
+                    <Button variant="outline" size="sm" className="text-blue-400 border-blue-400 nexus-light">
                       Python
                     </Button>
-                    <Button variant="outline" size="xs" className="text-gray-400 border-gray-600 nexus-light">
+                    <Button variant="outline" size="sm" className="text-gray-400 border-gray-600 nexus-light">
                       Node.js
                     </Button>
-                    <Button variant="outline" size="xs" className="text-gray-400 border-gray-600 nexus-light">
+                    <Button variant="outline" size="sm" className="text-gray-400 border-gray-600 nexus-light">
                       cURL
                     </Button>
                   </div>

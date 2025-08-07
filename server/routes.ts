@@ -49,12 +49,77 @@ async function rateLimit(req: any, res: any, next: any) {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Health check
+  /**
+   * @swagger
+   * /api/health:
+   *   get:
+   *     summary: Health check
+   *     description: Check if the API is running and healthy
+   *     tags: [Health]
+   *     responses:
+   *       200:
+   *         description: API is healthy
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 status:
+   *                   type: string
+   *                   example: ok
+   *                 timestamp:
+   *                   type: string
+   *                   format: date-time
+   */
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok", timestamp: new Date().toISOString() });
   });
 
-  // Generate API key (sign up/login)
+  /**
+   * @swagger
+   * /api/auth/generate-key:
+   *   post:
+   *     summary: Generate API key
+   *     description: Create a new user account or login to get API key
+   *     tags: [Authentication]
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             type: object
+   *             required:
+   *               - username
+   *               - password
+   *             properties:
+   *               username:
+   *                 type: string
+   *                 minLength: 1
+   *                 example: developer@example.com
+   *               password:
+   *                 type: string
+   *                 minLength: 6
+   *                 example: SecurePassword123!
+   *     responses:
+   *       200:
+   *         description: API key generated successfully
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/ApiKeyResponse'
+   *       400:
+   *         description: Invalid request
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/Error'
+   *       401:
+   *         description: Invalid credentials
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/Error'
+   */
   app.post("/api/auth/generate-key", async (req: any, res: any) => {
     try {
       const { username, password } = apiKeyRequestSchema.parse(req.body);
@@ -89,7 +154,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Main solve endpoint
+  /**
+   * @swagger
+   * /api/v1/solve:
+   *   post:
+   *     summary: Solve a problem using AI
+   *     description: Submit a problem for AI analysis and receive structured recommendations
+   *     tags: [AI]
+   *     security:
+   *       - bearerAuth: []
+   *     requestBody:
+   *       required: true
+   *       content:
+   *         application/json:
+   *           schema:
+   *             $ref: '#/components/schemas/SolveRequest'
+   *     responses:
+   *       200:
+   *         description: Problem solved successfully
+   *         headers:
+   *           X-RateLimit-Remaining:
+   *             schema:
+   *               type: integer
+   *             description: Number of requests remaining
+   *           X-RateLimit-Limit:
+   *             schema:
+   *               type: integer
+   *             description: Total requests allowed per window
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/SolveResponse'
+   *       400:
+   *         description: Invalid request
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/Error'
+   *       401:
+   *         description: Unauthorized - Invalid or missing API key
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/Error'
+   *       429:
+   *         description: Rate limit exceeded
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/Error'
+   */
   app.post("/api/v1/solve", authenticateApiKey, rateLimit, async (req: any, res: any) => {
     try {
       const request = solveRequestSchema.parse(req.body);
@@ -106,7 +220,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         solution: aiResponse.solution,
         confidence: Math.round(aiResponse.confidence * 100),
         processingTime: aiResponse.processing_time,
-        model: request.model,
+        model: aiResponse.model_used || request.model || "unknown",
       });
 
       res.json(aiResponse);
@@ -116,7 +230,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get user's request history
+  /**
+   * @swagger
+   * /api/v1/history:
+   *   get:
+   *     summary: Get request history
+   *     description: Retrieve your API request history
+   *     tags: [Analytics]
+   *     security:
+   *       - bearerAuth: []
+   *     parameters:
+   *       - in: query
+   *         name: limit
+   *         schema:
+   *           type: integer
+   *           default: 50
+   *           maximum: 100
+   *         description: Maximum number of requests to return
+   *     responses:
+   *       200:
+   *         description: Request history retrieved
+   *         content:
+   *           application/json:
+   *             schema:
+   *               type: object
+   *               properties:
+   *                 requests:
+   *                   type: array
+   *                   items:
+   *                     type: object
+   *                     properties:
+   *                       id:
+   *                         type: number
+   *                       problem:
+   *                         type: string
+   *                       context:
+   *                         type: object
+   *                       solution:
+   *                         type: object
+   *                       confidence:
+   *                         type: number
+   *                       processingTime:
+   *                         type: number
+   *                       model:
+   *                         type: string
+   *                       createdAt:
+   *                         type: string
+   *                         format: date-time
+   *       401:
+   *         description: Unauthorized
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/Error'
+   */
   app.get("/api/v1/history", authenticateApiKey, async (req: any, res: any) => {
     try {
       const user = req.user;
@@ -129,7 +296,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get user stats
+  /**
+   * @swagger
+   * /api/v1/stats:
+   *   get:
+   *     summary: Get usage statistics
+   *     description: Retrieve your API usage statistics and analytics
+   *     tags: [Analytics]
+   *     security:
+   *       - bearerAuth: []
+   *     responses:
+   *       200:
+   *         description: Statistics retrieved successfully
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/StatsResponse'
+   *       401:
+   *         description: Unauthorized
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/Error'
+   *       500:
+   *         description: Internal server error
+   *         content:
+   *           application/json:
+   *             schema:
+   *               $ref: '#/components/schemas/Error'
+   */
   app.get("/api/v1/stats", authenticateApiKey, async (req: any, res: any) => {
     try {
       const user = req.user;
@@ -141,12 +336,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const { remaining } = await storage.checkRateLimit(user.id, 60, 1000);
       
+      // Calculate additional stats
+      const averageConfidence = requests.length > 0 
+        ? requests.reduce((acc, r) => acc + (r.confidence || 0), 0) / requests.length
+        : 0;
+      
+      const averageProcessingTime = requests.length > 0
+        ? requests.reduce((acc, r) => acc + (r.processingTime || 0), 0) / requests.length
+        : 0;
+      
+      // Model usage statistics
+      const modelUsage = requests.reduce((acc: Record<string, number>, r) => {
+        const model = r.model || "unknown";
+        acc[model] = (acc[model] || 0) + 1;
+        return acc;
+      }, {});
+      
+      // Weekly trend (last 7 days)
+      const weeklyTrend = [];
+      for (let i = 6; i >= 0; i--) {
+        const date = new Date();
+        date.setDate(date.getDate() - i);
+        date.setHours(0, 0, 0, 0);
+        const nextDate = new Date(date);
+        nextDate.setDate(nextDate.getDate() + 1);
+        
+        const dayCount = requests.filter(r => {
+          const reqDate = new Date(r.createdAt);
+          return reqDate >= date && reqDate < nextDate;
+        }).length;
+        weeklyTrend.push(dayCount);
+      }
+      
       res.json({
         totalRequests: requests.length,
         todayRequests: todayRequests.length,
         rateLimitRemaining: remaining,
         rateLimitMax: 1000,
-        uptime: "99.9%"
+        uptime: "99.9%",
+        averageConfidence,
+        averageProcessingTime,
+        modelUsage,
+        weeklyTrend
       });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
